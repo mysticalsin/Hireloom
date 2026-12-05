@@ -81,10 +81,38 @@ export function companiesMatch(a, b) {
   return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
 }
 
+// Role words that carry no identity on their own. "Senior Legal Program
+// Manager" and "Senior Privacy Program Manager" share 4 of 5 tokens (0.8 by
+// tokenOverlap) and are different jobs; what separates them is legal/privacy.
+const GENERIC_ROLE_TOKENS = new Set(['senior', 'sr', 'junior', 'jr', 'staff', 'principal',
+  'lead', 'associate', 'assistant', 'manager', 'management', 'project', 'program',
+  'director', 'head', 'of', 'and', 'the', 'ii', 'iii', 'i', 'specialist', 'coordinator',
+  'analyst', 'officer']);
+
+// Same share-of-the-smaller-set measure as tokenOverlap, but over the tokens
+// that actually name the role. Two bare titles ("Project Manager" twice) score
+// 1 so the plain overlap rule still decides; a bare title against a named one
+// ("Senior Project Manager" vs "Senior Technical Project Manager, Engineering
+// Team") scores 0, because the named role is the more specific job.
+function distinctiveOverlap(x, y) {
+  const d = (s) => new Set(s.split(' ').filter(t => t && !GENERIC_ROLE_TOKENS.has(t)));
+  const A = d(x), B = d(y);
+  if (!A.size && !B.size) return 1;
+  if (!A.size || !B.size) return 0;
+  let hits = 0;
+  for (const t of A) if (B.has(t)) hits++;
+  return hits / Math.min(A.size, B.size);
+}
+
 export function titlesSimilar(a, b) {
   const x = normName(a), y = normName(b);
   if (!x || !y) return false;
-  return x.includes(y) || y.includes(x) || tokenOverlap(x, y) >= 0.6;
+  if (x.includes(y) || y.includes(x)) return true;
+  // Both gates: the titles must look alike AND agree on what names the role.
+  // Without the second gate a short generic title is a strict token subset of
+  // any longer one (3/3 = 1.0), so new roles were absorbed by older, unrelated
+  // ones at the same company and their packages went missing from the directory.
+  return tokenOverlap(x, y) >= 0.6 && distinctiveOverlap(x, y) >= 0.6;
 }
 
 // ── tracker parsing ─────────────────────────────────────────────────────────

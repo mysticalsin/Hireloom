@@ -363,6 +363,29 @@ test('companiesMatch strips corporate suffixes; titlesSimilar takes 0.6 token ov
     'Business Systems, Continuous Improvement Project Manager'), false);
 });
 
+test('titlesSimilar: generic role words alone do not make two roles the same', () => {
+  // Share 4/5 tokens, but legal and privacy are different jobs.
+  assert.equal(titlesSimilar('Senior Legal Program Manager',
+    'Senior Privacy Program Manager'), false);
+  // A bare title is a strict token subset of every longer one (3/3 = 1.0);
+  // the longer, named role is a different job.
+  assert.equal(titlesSimilar('Senior Project Manager',
+    'Senior Technical Project Manager - Engineering Team'), false);
+  // Known limit: "Customer Support Strategic …" vs "… Customer Support Service
+  // Delivery …" still scores 0.67 distinctive and joins. Two rows from the SAME
+  // lane never collapse into one target (alreadyAbsorbed), which is what keeps
+  // both of those packages visible; tightening further over-splits real dupes.
+  assert.equal(titlesSimilar('Senior Staff Portfolio Operations Manager',
+    'Revenue Operations Manager'), false);
+  // Still joins the real duplicates: same distinctive words, different dressing.
+  assert.equal(titlesSimilar('Senior Revenue Operations Manager',
+    'Revenue Operations Manager'), true);
+  assert.equal(titlesSimilar('Technical Program Manager, AI Delivery',
+    'Technical Program Manager - AI Delivery'), true);
+  // Two bare titles with nothing distinctive either side still match.
+  assert.equal(titlesSimilar('Project Manager', 'Senior Project Manager'), true);
+});
+
 // ── loadRoleIndex ────────────────────────────────────────────────────────────
 
 test('loadRoleIndex: reads the three files, tolerant of every one missing', () => {
