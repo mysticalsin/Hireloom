@@ -50,7 +50,11 @@ export const CLOSED_STATUSES = ['rejected', 'discarded', 'skip', 'offer', 'expir
 // Lowercase, strip punctuation, collapse spaces — same normalizer the title
 // matcher in gmail-signals uses, shared here by names, titles and haystacks.
 export function normName(v) {
-  return (v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  // Strip diacritics first: AtkinsRéalis and AtkinsRealis are one employer, and
+  // Québec/Montréal spellings vary between a posting, a tracker row and a folder
+  // name. Without this, é is simply dropped ("atkinsr alis") and they never match.
+  return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 const SUFFIX_SET = new Set(COMPANY_SUFFIXES);

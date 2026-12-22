@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import {
   parseTrackerRows, buildRoleIndex, matchEmailToRole, loadRoleIndex,
-  domainMatchesCompany, companiesMatch, titlesSimilar,
+  domainMatchesCompany, companiesMatch, titlesSimilar, normName,
   parseAppFolder, parseAecomFolder, loadLanes, ROLE_KEY_RE, LANE_SOURCE,
   reconcilePoolKeys,
 } from '../apps/web/lib/role-index.mjs';
@@ -361,6 +361,15 @@ test('companiesMatch strips corporate suffixes; titlesSimilar takes 0.6 token ov
     'Business Systems, Continuous Improvement Project Manager'), true); // 4/5 overlap
   assert.equal(titlesSimilar('Warehouse Site Supervisor',
     'Business Systems, Continuous Improvement Project Manager'), false);
+});
+
+test('normName folds diacritics so accented company names still match', () => {
+  assert.equal(normName('AtkinsRéalis'), normName('AtkinsRealis'));
+  assert.equal(companiesMatch('AtkinsRéalis', 'AtkinsRealis'), true);
+  assert.equal(companiesMatch('Hopper Montréal', 'Hopper Montreal'), true);
+  assert.equal(titlesSimilar('Gestionnaire de Réseau', 'Gestionnaire de Reseau'), true);
+  // Still distinguishes genuinely different employers.
+  assert.equal(companiesMatch('AtkinsRéalis', 'Acme Robotics'), false);
 });
 
 test('merge links: a link whose key has drifted off its role is ignored', () => {
