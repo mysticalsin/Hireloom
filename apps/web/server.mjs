@@ -10114,7 +10114,13 @@ async function handleRequest(req, res) {
         res.end(JSON.stringify({ ok: true, already: true }));
         return;
       }
-      links.merges.push({ from, into, at: new Date().toISOString().slice(0, 16) });
+      // Record what each side was: lane keys are positional and renumber when
+      // folders are added, so the key alone cannot be trusted later.
+      links.merges.push({
+        from, into, at: new Date().toISOString().slice(0, 16),
+        fromId: { company: f.company, role: f.role },
+        intoId: { company: t.company, role: t.role },
+      });
       await fs.writeFile(LINKS_FILE, JSON.stringify(links, null, 2), 'utf8');
       invalidateRoleIndex();
       // Signals carried by the absorbed role follow it.

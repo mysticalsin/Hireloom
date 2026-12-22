@@ -363,6 +363,49 @@ test('companiesMatch strips corporate suffixes; titlesSimilar takes 0.6 token ov
     'Business Systems, Continuous Improvement Project Manager'), false);
 });
 
+test('merge links: a link whose key has drifted off its role is ignored', () => {
+  // x<n> keys are positional, so adding folders renumbers them and a stored
+  // link can land on a different role. The recorded identity catches that.
+  const idx = buildRoleIndex({
+    trackerContent: [
+      '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |',
+      '| 1 | 2026-01-01 | Compass Group Canada | Project Manager | 4.0/5 | Applied | x | x | x |',
+    ].join('\n'),
+    loose: [{ company: 'Accenture', role: 'Delivery Lead', folder: 'f/acc', cv: 'f/acc/cv.pdf' }],
+    links: { merges: [{ from: 'x1', into: 't1', fromId: { company: 'Compass Digital', role: 'Project Manager' } }] },
+  });
+  const acc = idx.roles.find(r => r.company === 'Accenture');
+  assert.ok(acc, 'the role that drifted under the key survives');
+  assert.equal(acc.cvPath, 'f/acc/cv.pdf');
+  assert.equal(idx.byKey['t1'].absorbed ?? null, null, 'the target is left untouched');
+});
+
+test('merge links: identity that still matches is applied, across companies too', () => {
+  const idx = buildRoleIndex({
+    trackerContent: [
+      '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |',
+      '| 1 | 2026-01-01 | Acme Robotics | Senior Project Manager | 4.0/5 | Applied | x | x | x |',
+    ].join('\n'),
+    loose: [{ company: 'Northwind Aero', role: 'Delivery Manager', folder: 'f/nw', cv: 'f/nw/cv.pdf' }],
+    links: { merges: [{ from: 'x1', into: 't1', fromId: { company: 'Northwind Aero', role: 'Delivery Manager' } }] },
+  });
+  assert.ok(!idx.roles.find(r => r.company === 'Northwind Aero'), 'absorbed into the target');
+  assert.equal(idx.byKey['t1'].cvPath, 'f/nw/cv.pdf', 'incoming file paths overwrite');
+  assert.equal(idx.byKey['x1'], idx.byKey['t1'], 'the absorbed key still resolves');
+});
+
+test('merge links: a legacy link with no identity still applies', () => {
+  const idx = buildRoleIndex({
+    trackerContent: [
+      '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |',
+      '| 1 | 2026-01-01 | Acme Robotics | Senior Project Manager | 4.0/5 | Applied | x | x | x |',
+    ].join('\n'),
+    loose: [{ company: 'Northwind Aero', role: 'Delivery Manager', folder: 'f/nw' }],
+    links: { merges: [{ from: 'x1', into: 't1' }] },
+  });
+  assert.ok(!idx.roles.find(r => r.company === 'Northwind Aero'));
+});
+
 test('titlesSimilar: generic role words alone do not make two roles the same', () => {
   // Share 4/5 tokens, but legal and privacy are different jobs.
   assert.equal(titlesSimilar('Senior Legal Program Manager',

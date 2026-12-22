@@ -104,6 +104,14 @@ function distinctiveOverlap(x, y) {
   return hits / Math.min(A.size, B.size);
 }
 
+// A merge link may record what each side WAS (company + role) when the user
+// made it. Legacy links carry no identity and are applied as before.
+function identityMatches(id, role) {
+  if (!id) return true;
+  return normCompany(id.company || '') === normCompany(role.company || '')
+    && normName(id.role || '') === normName(role.role || '');
+}
+
 export function titlesSimilar(a, b) {
   const x = normName(a), y = normName(b);
   if (!x || !y) return false;
@@ -272,6 +280,16 @@ export function buildRoleIndex({ trackerContent = '', pool = null, links = null,
   for (const m of (links?.merges || [])) {
     const fromRole = byKey[m.from], intoRole = byKey[m.into];
     if (!fromRole || !intoRole || fromRole === intoRole) continue;
+    // Lane keys are POSITIONAL (x<n> is the n-th folder in output/applications),
+    // so adding folders renumbers them and a stored merge silently drifts onto
+    // whatever role now sits at that index. Seen live: a June x98->t122 merge
+    // reattached to a newly added Accenture folder and overwrote Compass
+    // Group's file paths with Accenture's. Links written since carry the
+    // identity of each side; when it no longer matches, the key has drifted and
+    // the link is skipped rather than applied. (Cross-COMPANY merges are legal
+    // and intentional — an email-minted row attaching to a tracker row whose
+    // employer is recorded differently — so identity, not company, is the test.)
+    if (!identityMatches(m.fromId, fromRole) || !identityMatches(m.intoId, intoRole)) continue;
     intoRole.absorbed = [...(intoRole.absorbed || []), fromRole];
     for (const k of ['cvPath', 'coverPath', 'folder']) {
       if (fromRole[k] != null) intoRole[k] = fromRole[k];
